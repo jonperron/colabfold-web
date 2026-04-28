@@ -27,10 +27,6 @@ services:
     env_file: .env
     environment:
       - REDIS_URL=redis://redis:6379/0
-      # Force CPU-only JAX — must be set before the worker imports colabfold.batch
-      - JAX_PLATFORMS=cpu
-      - CUDA_VISIBLE_DEVICES=
-      - XLA_PYTHON_CLIENT_MEM_FRACTION=4.0
     volumes:
       - ${RESULTS_DIR}:/results
       - af2_weights:/root/.cache/colabfold
