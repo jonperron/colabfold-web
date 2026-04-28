@@ -1,0 +1,42 @@
+version: "3.9"
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+
+  web:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    env_file: .env
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+    volumes:
+      - ${RESULTS_DIR}:/results
+    depends_on:
+      - redis
+
+  worker:
+    build: .
+    restart: unless-stopped
+    command: celery -A app.tasks worker --concurrency=1 -Q colabfold -l info
+    env_file: .env
+    environment:
+      - REDIS_URL=redis://redis:6379/0
+      # Force CPU-only JAX — must be set before the worker imports colabfold.batch
+      - JAX_PLATFORMS=cpu
+      - CUDA_VISIBLE_DEVICES=
+      - XLA_PYTHON_CLIENT_MEM_FRACTION=4.0
+    volumes:
+      - ${RESULTS_DIR}:/results
+      - af2_weights:/root/.cache/colabfold
+    depends_on:
+      - redis
+
+volumes:
+  redis_data:
+  af2_weights:

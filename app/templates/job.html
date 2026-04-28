@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Job status — ColabFold{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card p-4">
+      <h2 class="mb-1">Prediction status</h2>
+      <p class="text-muted small mb-4">Job ID: <code>{{ job_id }}</code></p>
+
+      <div class="d-flex align-items-center gap-3 mb-4">
+        <span id="status-badge" class="badge fs-6 badge-pending">Queued</span>
+        <span id="progress-text" class="text-muted"></span>
+      </div>
+
+      {# Result section — hidden until success #}
+      <div id="result-section" style="display:none" class="alert alert-success">
+        <h5 class="alert-heading">Results ready!</h5>
+        <p class="mb-1">Your results are available on the FTP server:</p>
+        <code id="ftp-path"></code>
+        <hr>
+        <p class="mb-0 small">
+          Connect with an FTP client and navigate to the folder shown above.
+          Results include PDB structure files, confidence plots, and a ZIP archive.
+        </p>
+      </div>
+
+      {# Error section — hidden until failure #}
+      <div id="error-section" style="display:none" class="alert alert-danger">
+        <h5 class="alert-heading">Prediction failed</h5>
+        <p class="mb-0 small" id="error-text"></p>
+      </div>
+
+      <a href="/" class="btn btn-outline-secondary mt-2">Submit another prediction</a>
+    </div>
+
+    <p class="text-muted mt-3 small">
+      This page updates automatically every 10 seconds.
+      You can close it — you will receive an email when the job finishes.
+    </p>
+  </div>
+</div>
+
+<script>
+const JOB_ID = {{ job_id | tojson }};
+const LABELS = {
+  pending:  ["Queued",     "badge-pending"],
+  started:  ["Running…",   "badge-started"],
+  success:  ["Complete",   "badge-success"],
+  failure:  ["Failed",     "badge-failure"],
+};
+
+async function poll() {
+  let data;
+  try {
+    const resp = await fetch("/api/job/" + JOB_ID);
+    data = await resp.json();
+  } catch (e) {
+    return; // network hiccup — try again next tick
+  }
+
+  const [label, cls] = LABELS[data.status] || ["Unknown", "badge-pending"];
+  const badge = document.getElementById("status-badge");
+  badge.textContent = label;
+  badge.className = "badge fs-6 " + cls;
+
+  if (data.progress) {
+    document.getElementById("progress-text").textContent = data.progress;
+  }
+
+  if (data.status === "success" && data.ftp_path) {
+    document.getElementById("ftp-path").textContent = data.ftp_path;
+    document.getElementById("result-section").style.display = "block";
+    clearInterval(timer);
+  }
+
+  if (data.status === "failure") {
+    document.getElementById("error-text").textContent = data.error || "Unknown error.";
+    document.getElementById("error-section").style.display = "block";
+    clearInterval(timer);
+  }
+}
+
+const timer = setInterval(poll, 10000);
+poll(); // immediate first check
+</script>
+{% endblock %}
